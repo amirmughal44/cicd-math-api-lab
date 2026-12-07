@@ -13,6 +13,9 @@ def request(target):
             assert mode == "rb"
             return io.BytesIO(f"GET {target} HTTP/1.0\r\n\r\n".encode("ascii"))
 
+        def setsockopt(self, *_):
+            pass
+
         def sendall(self, data):
             output.write(data)
 
@@ -52,3 +55,9 @@ class MathTests(unittest.TestCase):
             with patch("http.server.BaseHTTPRequestHandler.log_message") as logger:
                 request("/health")
                 logger.assert_called_once()
+
+    def test_health_configuration(self):
+        with patch.dict(os.environ, {"DEPLOY_ENV": "staging", "RELEASE_SHA": "local-example", "LAB_MESSAGE": "test-fixture"}):
+            status, data = request("/health")
+        self.assertEqual(status, 200)
+        self.assertEqual(data, {"status": "ok", "environment": "staging", "release": "local-example", "configured": True})

@@ -1,0 +1,73 @@
+name: Performance lab experiments
+on:
+  workflow_dispatch:
+    inputs:
+      baseline_sha:
+        description: Published pre-optimization 40-character Git SHA
+        required: true
+        type: string
+permissions:
+  contents: read
+  packages: read
+jobs:
+  measure:
+    if: github.ref == 'refs/heads/main'
+    name: Experiment (${{ matrix.profile }})
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [comparison, stress, spike, soak]
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      BEFORE: ${{ inputs.baseline_sha }}
+      PROFILE: ${{ matrix.profile }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Measure the isolated test container
+        run: |
+          set -euo pipefail
+          [[ "$BEFORE" =~ ^[a-f0-9]{40}$ ]]
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          printf '%s' "$REGISTRY_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker build --progress=plain -t math-api:experiment .
+          mkdir -p results
+          launch() {
+            docker run -d --name math-perf -p 127.0.0.1:8080:8080 "$1"
+            curl -fsS --max-time 3 --retry 12 --retry-delay 1 --retry-all-errors http://127.0.0.1:8080/health
+            docker exec math-perf id
+          }
+          measure() {
+            docker run --rm --network host --user "$(id -u):$(id -g)" -e "MODE=$1" -e "FIXED_USERS=${3:-0}" -v "$PWD:/work" -w /work grafana/k6:1.6.1 run --no-thresholds "--summary-export=results/$2.json" load.js
+          }
+          trap 'docker rm -f math-perf >/dev/null 2>&1 || true' EXIT
+          if [ "$PROFILE" = comparison ]; then
+            docker pull "$image:$BEFORE"
+            launch "$image:$BEFORE"
+            measure baseline before
+            docker rm -f math-perf
+            launch math-api:experiment
+            measure baseline after
+          elif [ "$PROFILE" = stress ]; then
+            launch math-api:experiment
+            for users in 8 20 40 80 120; do
+              measure baseline "stress-$users" "$users"
+            done
+          else
+            launch math-api:experiment
+            measure "$PROFILE" "$PROFILE"
+          fi
+      - name: Write recorded metrics to the workflow summary
+        if: always()
+        run: python metrics.py
+      - name: Upload experiment data
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: experiment-${{ matrix.profile }}
+          path: results/*.json
+          if-no-files-found: warn
+          retention-days: 7

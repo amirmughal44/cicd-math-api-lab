@@ -1,0 +1,60 @@
+name: Deploy image
+on:
+  workflow_run:
+    workflows: [Publish image]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Published 40-character Git commit SHA for a production rollback
+        required: true
+        type: string
+permissions:
+  contents: read
+  packages: read
+concurrency:
+  group: math-api-deployment
+  cancel-in-progress: false
+jobs:
+  staging:
+    if: >-
+      github.event_name == 'workflow_run' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    environment: staging
+    env:
+      DEPLOY_ENV: staging
+      RELEASE_SHA: ${{ github.event.workflow_run.head_sha }}
+      LAB_MESSAGE: ${{ secrets.LAB_MESSAGE }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Simulate staging deployment and smoke test the image
+        env:
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash deploy.sh
+  production:
+    needs: staging
+    if: >-
+      always() &&
+      ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+        (github.event_name == 'workflow_run' && needs.staging.result == 'success'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    environment: production
+    env:
+      DEPLOY_ENV: production
+      RELEASE_SHA: ${{ inputs.release || github.event.workflow_run.head_sha }}
+      LAB_MESSAGE: ${{ secrets.LAB_MESSAGE }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Simulate production deployment and smoke test the image
+        env:
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash deploy.sh

@@ -32,7 +32,10 @@ OPERATIONS = {"/add": add, "/multiply": multiply, "/subtract": subtract}
 def response_for(target):
     url = urlsplit(target)
     if url.path == "/health":
-        return 200, {"status": "ok"}
+        payload = {"status": "ok"}
+        if os.getenv("DEPLOY_ENV"):
+            payload.update(environment=os.environ["DEPLOY_ENV"], release=os.getenv("RELEASE_SHA", "local"), configured=bool(os.getenv("LAB_MESSAGE")))
+        return 200, payload
     if url.path == "/":
         return 200, {"service": "Math API", "routes": ["/health", *OPERATIONS]}
     operation = OPERATIONS.get(url.path)
@@ -46,6 +49,9 @@ def response_for(target):
 
 
 class MathHandler(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+    disable_nagle_algorithm = True
+
     def do_GET(self):
         status, payload = response_for(self.path)
         body = json.dumps(payload).encode("utf-8")
