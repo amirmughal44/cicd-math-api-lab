@@ -34,7 +34,7 @@ jobs:
           python -m coverage report --fail-under=80
           python -m coverage xml
       - name: Upload coverage report
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: coverage-${{ matrix.python }}
           path: coverage.xml
@@ -88,7 +88,7 @@ jobs:
           docker run --rm --network host --user "$(id -u):$(id -g)" -e "MODE=ci" -v "$PWD:/work" -w /work grafana/k6:1.6.1 run --summary-export=results/k6-ci.json load.js
       - name: Upload load results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: load-results
           path: results/k6-ci.json
@@ -101,3 +101,22 @@ jobs:
     timeout-minutes: 2
     steps:
       - run: echo "Tests, container and performance gates passed."
+  config_probe:
+    name: Repository settings probe
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Verify secret availability without logging the value
+        env:
+          LAB_MESSAGE: ${{ secrets.LAB_MESSAGE }}
+          LAB_LABEL: ${{ vars.LAB_LABEL }}
+          FROM_FORK: ${{ github.event.pull_request.head.repo.fork }}
+        run: |
+          if [ "$FROM_FORK" = true ]; then
+            test -z "$LAB_MESSAGE"
+            echo 'Fork PR: repository secret withheld.'
+          else
+            test -n "$LAB_MESSAGE"
+            test -n "$LAB_LABEL"
+            printf 'Repository lab label: %s\n' "$LAB_LABEL"
+          fi
