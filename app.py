@@ -22,7 +22,11 @@ def multiply(a, b):
     return a * b
 
 
-OPERATIONS = {"/add": add, "/multiply": multiply}
+def subtract(a, b):
+    return a - b
+
+
+OPERATIONS = {"/add": add, "/multiply": multiply, "/subtract": subtract}
 
 
 def response_for(target):
