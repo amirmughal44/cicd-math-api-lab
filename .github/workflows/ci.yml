@@ -46,3 +46,58 @@ jobs:
     timeout-minutes: 5
     steps:
       - run: echo "All Python versions passed."
+  container:
+    name: Container smoke test
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Build image
+        run: docker build -t math-api:ci .
+      - name: Start container and check health
+        run: |
+          docker run -d --name math-api -p 127.0.0.1:8080:8080 math-api:ci
+          curl -fsS --retry 12 --retry-delay 1 --retry-connrefused http://127.0.0.1:8080/health
+      - name: Container logs
+        if: failure()
+        run: docker logs math-api
+  performance:
+    name: Performance gate
+    needs: container
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Build image
+        run: docker build -t math-api:ci .
+      - name: Start container and check health
+        run: |
+          docker run -d --name math-api -p 127.0.0.1:8080:8080 math-api:ci
+          curl -fsS --retry 12 --retry-delay 1 --retry-connrefused http://127.0.0.1:8080/health
+      - name: Container logs
+        if: failure()
+        run: docker logs math-api
+      - name: Run short k6 baseline
+        run: |
+          mkdir -p results
+          docker run --rm --network host --user "$(id -u):$(id -g)" -e "MODE=ci" -v "$PWD:/work" -w /work grafana/k6:1.6.1 run --summary-export=results/k6-ci.json load.js
+      - name: Upload load results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: load-results
+          path: results/k6-ci.json
+          if-no-files-found: warn
+          retention-days: 7
+  merge_gate:
+    name: Merge gate
+    needs: [verify, container, performance]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - run: echo "Tests, container and performance gates passed."
