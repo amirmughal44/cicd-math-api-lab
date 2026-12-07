@@ -1,6 +1,7 @@
 # Math API CI/CD Lab
 
 A small Python JSON API that uses the standard library and returns predictable validation errors.
+A small Python JSON API for the CI/CD labs, with a quick-start guide for running it on Windows.
 
 ## Run locally
 
