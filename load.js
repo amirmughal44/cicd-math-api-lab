@@ -18,10 +18,11 @@ const settings = {
 };
 
 const mode = __ENV.MODE || 'baseline';
-if (!(mode in settings)) throw new Error('Unknown load test mode');
+const fixedUsers = Number(__ENV.FIXED_USERS || 0);
+if (!(mode in settings) || ![0, 8, 20, 40, 80, 120].includes(fixedUsers)) throw new Error('Unknown load test profile');
 
 export const options = {
-  ...settings[mode],
+  ...(fixedUsers ? { vus: fixedUsers, duration: '15s' } : settings[mode]),
   thresholds: { http_req_duration: ['p(95)<500'], http_req_failed: ['rate<0.01'], checks: ['rate>0.99'] },
 };
 
