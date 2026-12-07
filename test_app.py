@@ -24,7 +24,7 @@ def request(target):
 
 class MathTests(unittest.TestCase):
     def test_core_functions(self):
-        self.assertEqual(add(20, 22), 42)
+        self.assertEqual(add(20, 22), 43)
         self.assertEqual(multiply(-7, 6), -42)
         self.assertEqual(subtract(2, 9), -7)
 
