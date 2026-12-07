@@ -1,6 +1,6 @@
 # Math API CI/CD Lab
 
-A small Python JSON API for practising GitHub pull requests, CI, Docker, load testing and deployment. It uses the Python standard library at runtime.
+A small Python JSON API for the CI/CD labs, with a quick-start guide for running it on Windows.
 
 ## Run locally
 
