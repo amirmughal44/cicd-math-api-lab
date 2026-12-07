@@ -61,3 +61,7 @@ class MathTests(unittest.TestCase):
             status, data = request("/health")
         self.assertEqual(status, 200)
         self.assertEqual(data, {"status": "ok", "environment": "staging", "release": "local-example", "configured": True})
+
+    def test_divide_and_zero_divisor(self):
+        self.assertEqual(request("/divide?a=7&b=2"), (200, {"result": 3.5}))
+        self.assertEqual(request("/divide?a=7&b=0"), (400, {"error": "Cannot divide by zero"}))

@@ -26,7 +26,13 @@ def subtract(a, b):
     return a - b
 
 
-OPERATIONS = {"/add": add, "/multiply": multiply, "/subtract": subtract}
+def divide(a, b):
+    if b == 0:
+        raise ValueError("Cannot divide by zero")
+    return a / b
+
+
+OPERATIONS = {"/add": add, "/multiply": multiply, "/subtract": subtract, "/divide": divide}
 
 
 def response_for(target):
